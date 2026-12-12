@@ -26,3 +26,11 @@ The script matches image bytes against the SHA-256 hashes in data/dataset_split.
 Davinder Singh, Naman Jain, Pranjali Jain, Pratik Kayal, Sudhakar Kumawat and Nipun Batra. [PlantDoc: A Dataset for Visual Plant Disease Detection](https://doi.org/10.1145/3371158.3371196), 2020. [Source repository](https://github.com/pratikkayal/PlantDoc-Dataset) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) · [Dataset license](data/PlantDoc-LICENSE.txt).
 
 The prepared data merge the original splits, use portable filenames, assign binary health labels and group exact duplicates in the same split. The feature archive contains normalized histograms and transition counts. The CNN archive excludes one grayscale image and contains resized 64 × 64 RGB images normalized to [0, 1].
+
+## AI Usage Statement
+
+I used ChatGPT to discuss the models and suggest candidate hyperparameter values. I used OpenAI Codex through the desktop chat to work on the local project files and run Python and LaTeX commands in the terminal.
+
+Codex helped me recover the PlantDoc repositories on Windows, set up the Python environment, and write, debug, and run the Jupyter notebook and supporting scripts. This included merging the dataset, checking for duplicates, creating the splits, extracting and validating image features, and preparing the images for the CNN. Codex implemented and ran the logistic regression and CNN experiments, including hyperparameter searches, data augmentation, five-fold cross-validation, and test evaluation. The numerical results came from running this code on the PlantDoc images.
+
+I supplied draft wording and my interpretation of the results through the chat. I used Codex to discuss the methods, check calculations, revise the English, typeset equations, find references, generate plots and tables, and compile and check the report. Codex also helped me prepare the GitHub files and verify that the published code reproduced the test results.

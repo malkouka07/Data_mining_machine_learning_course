@@ -1,4 +1,7 @@
-﻿"""Prepare the published test data or restore raw images for the full notebook."""
+﻿"""Prepare the published test data or restore raw images for the full notebook.
+
+I used OpenAI Codex to write and test this script. See the AI Usage Statement in README.md.
+"""
 import argparse
 import csv
 import hashlib

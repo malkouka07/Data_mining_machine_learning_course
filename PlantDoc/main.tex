@@ -397,7 +397,10 @@ I used ChatGPT to discuss the models and suggest candidate hyperparameter values
 
 Codex helped me recover the PlantDoc repositories on Windows, set up the Python environment, and write, debug, and run the Jupyter notebook and supporting scripts. This included merging the dataset, checking for duplicates, creating the splits, extracting and validating image features, and preparing the images for the CNN. Codex implemented and ran the logistic regression and CNN experiments, including hyperparameter searches, data augmentation, five-fold cross-validation, and test evaluation. The numerical results came from running this code on the PlantDoc images.
 
-I supplied draft wording and my interpretation of the results through the chat. I used Codex to discuss the methods, check calculations, revise the English, typeset equations, find references, generate plots and tables, and compile and check the report.
+I supplied draft wording and my interpretation of the results through the chat. I used Codex to discuss the methods, check calculations, revise the English, typeset equations, find references, generate plots and tables, and compile and check the report. Codex also helped me prepare the GitHub files and verify that the published code reproduced the test results.
+
+\section*{Course Repository}
+All the code for this project, including the Jupyter notebook and the data preparation script, is available in the \href{https://github.com/malkouka07/Data_mining_machine_learning_course/tree/main/PlantDoc}{course repository on GitHub}~\cite{course}.
 
 \clearpage
 \begin{thebibliography}{9}
@@ -429,9 +432,11 @@ PyTorch documentation.
 \href{https://docs.pytorch.org/docs/stable/generated/torch.nn.MaxPool2d.html}{\texttt{MaxPool2d}},
 \href{https://docs.pytorch.org/docs/stable/data.html}{\texttt{DataLoader}}, and
 \href{https://docs.pytorch.org/docs/stable/generated/torch.optim.SGD.html}{\texttt{SGD}}.
-\end{thebibliography}
 
-\section*{Course Repository}
-\href{https://github.com/malkouka07/Data_mining_machine_learning_course/tree/main/PlantDoc}{PlantDoc project files on GitHub}
+\bibitem{course}
+\href{https://github.com/malkouka07/Data_mining_machine_learning_course/tree/main/PlantDoc}{\emph{PlantDoc: Plant Disease Classification}}.
+Data Mining and Machine Learning course repository, GitHub.
+\url{https://github.com/malkouka07/Data_mining_machine_learning_course/tree/main/PlantDoc}
+\end{thebibliography}
 
 \end{document}
