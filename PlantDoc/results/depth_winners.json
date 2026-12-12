@@ -1,0 +1,59 @@
+[
+  {
+    "depth": 1,
+    "candidate_id": "b1_c8-8-8_k3",
+    "settings": {
+      "blocks": 1,
+      "kernel_counts": [
+        8,
+        8,
+        8
+      ],
+      "kernel_size": 3
+    },
+    "checkpoint": "build\\cnn_ofat\\b1_c8-8-8_k3.pt",
+    "epoch": 30,
+    "train_loss": 0.5379700602865057,
+    "train_accuracy": 0.7695293546821931,
+    "validation_loss": 0.538366844256719,
+    "validation_accuracy": 0.7635658914728682
+  },
+  {
+    "depth": 2,
+    "candidate_id": "b2_c4-32-8_k3",
+    "settings": {
+      "blocks": 2,
+      "kernel_counts": [
+        4,
+        32,
+        8
+      ],
+      "kernel_size": 3
+    },
+    "checkpoint": "build\\cnn_depth_tuning\\b2_c4-32-8_k3.pt",
+    "epoch": 30,
+    "train_loss": 0.552757953105188,
+    "train_accuracy": 0.779718583212033,
+    "validation_loss": 0.5379224008367968,
+    "validation_accuracy": 0.7984496124031008
+  },
+  {
+    "depth": 3,
+    "candidate_id": "b3_c4-8-8_k3",
+    "settings": {
+      "blocks": 3,
+      "kernel_counts": [
+        4,
+        8,
+        8
+      ],
+      "kernel_size": 3
+    },
+    "checkpoint": "build\\cnn_ofat\\b3_c4-8-8_k3.pt",
+    "epoch": 30,
+    "train_loss": 0.6543709210317613,
+    "train_accuracy": 0.6710334788937409,
+    "validation_loss": 0.6415333817171496,
+    "validation_accuracy": 0.7093023255813954
+  }
+]

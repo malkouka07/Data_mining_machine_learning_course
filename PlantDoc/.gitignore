@@ -1,0 +1,6 @@
+build/
+PlantDoc-Dataset/
+.ipynb_checkpoints/
+__pycache__/
+.venv/
+*.zip

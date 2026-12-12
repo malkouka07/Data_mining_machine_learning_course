@@ -1,0 +1,437 @@
+\documentclass[12pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{amsfonts}
+\usepackage{amsmath}
+\usepackage[hidelinks]{hyperref}
+
+\begin{document}
+
+\section{Dataset}
+
+The dataset consists of different folders whose names indicate the state of the plant. In some folder names, the dataset owners included the plant name and plant part; in others, they included disease names or a descriptor that I interpret as indicating that the plant is sick. Following this logic, I ran the representation algorithm on the entire training dataset and kept track of whether each picture showed a healthy or sick plant.
+I also looked for duplicates.
+
+The PlantDoc GitHub repository~\cite{plantdoc} originally contained training and test data in separate folders. I merged them and split the combined dataset into 80\% training data, 10\% validation data, and 10\% test data.
+
+\begin{table}[H]
+\centering
+\begin{tabular}{@{}lrrrr@{}}
+Split & Images & Share & Healthy & Sick \\
+\hline
+Training & 2,062 & 79.98\% & 678 & 1,384 \\
+Validation & 258 & 10.01\% & 75 & 183 \\
+Test & 258 & 10.01\% & 97 & 161 \\
+\hline
+Total & 2,578 & 100.00\% & 850 & 1,728
+\end{tabular}
+\caption{Distribution of healthy and diseased plants across the three splits.}
+\end{table}
+
+I trained models with different features on the training data, then evaluated and compared them on the validation data. I used the test data for the final comparison of the three models. I had also evaluated an earlier logistic regression model with 10 bins on this test split.
+
+
+
+
+\section{Linear regression}
+\label{sec:regression}
+
+\subsection{Representing the Pictures for Machine Learning}
+\label{sec:regression-image-representation}
+
+The pictures do not necessarily have the same size or file type. Higher-resolution pictures may contain more pixel information, and some pictures may include transparency in addition to RGB values. Therefore, to compare them, they need to be represented consistently.
+
+I use color histograms. I could have rescaled the images to be the same size, but I was interested in this representation, and I did the rescaling for the convolutional model (Section~\ref{sec:cnn-image-representation}). A model applied directly to flattened pixels assigns separate weights to different positions, so it does not automatically recognize the same pattern at different places. A dark spot on one side of the image would have different weights from a dark spot on the other side, even if both could indicate disease. A CNN shares filters across positions and can therefore learn to recognize the same pattern at different places, which makes the rescaled-image representation viable there.
+
+I extract the data from the picture using \href{https://pillow.readthedocs.io/en/stable/reference/Image.html}{Pillow} and \href{https://numpy.org/doc/stable/reference/generated/numpy.asarray.html}{NumPy}~\cite{images}. Then I define bins into which the red, green, and blue values can be sorted. My initial intuition is that increasing the number of bins will improve the results until a plateau is reached, so I will try $N_{\mathrm{bins}} = 5, 10, 20, 30$ bins for each color channel separately. At that point, the feature space will contain $3 \times N_{\mathrm{bins}}$ features.
+
+This representation removes all spatial information from the pictures, which I am really not okay with, so I count pixel-pair transitions. I scanned the picture in both row and column directions and recorded which bin each pair of pixels transitioned from and to. We have to keep track of which color channel each bin-to-bin transition belongs to, which gives $N_{\mathrm{bins}} \times N_{\mathrm{bins}}$ possibilities for each of the three color channels. I normalized the transition counts by the pixel count of the picture so that the model can compare pictures of different sizes. This gives a feature space containing
+\[
+3 \times N_{\mathrm{bins}} + 3 \times N_{\mathrm{bins}}^2
+\]
+features.
+
+I implemented a checker that verifies, before normalization by pixel count, that the pair counts for each color channel sum to
+\[
+H \times (W - 1) + (H - 1) \times W,
+\]
+where $H$ and $W$ are the height and width of the image in pixels, respectively. It also checks whether any feature value is invalid. If either check fails, it flags the image.
+
+
+
+The first model I tried is the linear regression.
+The feature space vector is divided by a hyperplane of the form  \[ z=
+\mathbf w\cdot\mathbf x+b.
+\]. 
+Points on one side of the hyperplane are classified as healthy, and points on the other side are classified as sick.  
+The goal is to predict which side of the hyperplane a given point lies on. I assigned the value $y=1$ to healthy plants and $y=0$ to sick plants. To be able to train the model, the sigmoid function is applied to the hyperplane equation, which gives the probability of a plant being healthy:
+\[
+P(y=1|\mathbf x)=\frac{1}{1+e^{-(\mathbf w\cdot\mathbf x+b)}}
+\]
+
+If the value is under 0.5, the plant is classified as sick; otherwise, it is classified as healthy. \\
+
+So, to maximize the likelihood that the model predicts the correct outcome, the following loss function is minimized during training:
+\[
+L(\mathbf w,b)=-\sum_{i=1}^{N}y_i\log(P(y=1|\mathbf x_i))+(1-y_i)log(1-P(y=1|\mathbf x_i))
+\]  
+
+\subsection{Training}
+
+Training to get the weights can most simply be done by setting them to zero initially, then taking a step in the direction where the loss function decreases: (put here derivative by omega j and b). Then the weights are assigned a new value by weight j arrow weight j minus eta times that partial derivative. Eta controls the rate. In practice, the scikit library's default solver uses a method called L-BFGS, which stands for approximate second-order optimization. What it does is also estimate the curvature of the loss function from previous iterations. This allows it to choose more efficient directions and step sizes. I do not explain it in detail here. \href{https://scikit-learn.org/1.9/modules/generated/sklearn.linear_model.LogisticRegression.html}{Scikit-learn documentation}~\cite{sklearn}.
+
+\subsection{Results}
+
+I did the evaluation with a confusion matrix:
+put the abstract confusion matrix here.
+Different metrics can be obtained from it:
+\begin{itemize}
+\item Accuracy \(\frac{TP+TN}{N}\): Fraction of correctly classified images.
+\item Precision \(\frac{TP}{TP+FP}\): How trustworthy a disease prediction is.
+\item Recall \(\frac{TP}{TP+FN}\): Fraction of diseased plants successfully detected.
+\item Specificity \(\frac{TN}{TN+FP}\): Fraction of healthy plants successfully identified.
+\item F1 score \(\frac{2TP}{2TP+FP+FN}\): Balance between precision and recall.
+\end{itemize}
+Since, in this case, the goal of the GitHub repo owners was to reliably catch diseased plants I will track the quantity recall. I also report the accuracy and optimize for that since the task asked for that and precision to further see how good the model is.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{figures/logistic_train_validation_metrics.pdf}
+\caption{Training and validation accuracy, precision, and recall for different bin sizes, with and without pixel-pair features.}
+\end{figure}
+
+This countered my initial intuition of plateuing and smelled like overfitting when it should have smelled like my idea was right. It never smells like that :$($ . 
+
+It was common for every case to peak at 5 bins, so to investigate further zooming in:
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{figures/logistic_train_validation_metrics_zoom.pdf}
+\caption{Training and validation accuracy, precision, and recall for 1--5 bins, with and without pixel-pair features.}
+\end{figure}
+
+Five-bin scores and the highest validation precision:
+\begin{center}
+\small
+\begin{tabular}{@{}lclcc@{}}
+Metric & Bins & Features & Training & Validation \\
+\hline
+Accuracy & 5 & Histogram + pairs & 0.797 & 0.798 \\
+Precision & 5 & Histogram + pairs & 0.804 & 0.829 \\
+Recall & 5 & Histogram + pairs & 0.923 & 0.902 \\
+\hline
+Accuracy & 5 & Histogram only & 0.776 & 0.760 \\
+Precision & 5 & Histogram only & 0.776 & 0.798 \\
+Recall & 5 & Histogram only & 0.937 & 0.885 \\
+\hline
+Precision & 4 & Histogram + pairs & 0.796 & 0.833
+\end{tabular}
+\end{center}
+
+
+Interestingly the validtaion values are even higher than the training values, altough they are very close. The recall is also evaluated at 5 bins, although it is highest at bin 1; that model can only say that everything is diseased, so it is better to investigate it together with accuracy. The feature spaces that include the pairs perform better, but only slightly. To investigate whether I was lucky with this training split and whether it is an attribute of this split that it performed better, I executed 5-fold cross-validation.
+
+\subsection{5-Fold Cross-Validation}
+
+I split the training data into 5 parts and trained the model with 5 bins and pairs on four of them and evaluated it on one. The average and standard deviation were then calculated. I used scikit-learn here as well, specifically \href{https://scikit-learn.org/1.9/modules/cross_validation.html\#stratifiedgroupkfold}{\texttt{StratifiedGroupKFold}}. It used the healthy/sick labels so that each fold's proportions approximately matched the training data:
+
+\begin{table}[H]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lcccccc@{}}
+Fold & Images & Healthy & Sick & Accuracy & Precision & Recall \\
+\hline
+1 & 413 & 136 (32.93\%) & 277 (67.07\%) & 0.765 & 0.792 & 0.881 \\
+2 & 412 & 136 (33.01\%) & 276 (66.99\%) & 0.794 & 0.805 & 0.913 \\
+3 & 413 & 136 (32.93\%) & 277 (67.07\%) & 0.770 & 0.781 & 0.913 \\
+4 & 412 & 135 (32.77\%) & 277 (67.23\%) & 0.772 & 0.787 & 0.906 \\
+5 & 412 & 135 (32.77\%) & 277 (67.23\%) & 0.784 & 0.811 & 0.884 \\
+\hline
+Mean & & & & 0.777 & 0.795 & 0.900 \\
+Sample SD & & & & 0.012 & 0.013 & 0.016
+\end{tabular}
+\caption{Each fold row identifies the fold used for evaluation; the model was trained on the other four folds. Healthy and sick counts and percentages refer to that evaluation fold.}
+\end{table}
+
+This suggests that the model's performance is stable and that my original validation accuracy was not simply the result of a particularly fortunate data split.
+
+\section{Convolutional Neural Network}
+
+\subsection{Image Representation}
+\label{sec:cnn-image-representation}
+
+As stated in Section~\ref{sec:regression-image-representation}, the model will now learn the features itself during training. To be able to compare the images, I rescaled them to $64 \times 64$ pixels. This is smaller than the smallest pixel dimension in the dataset, so every image is downscaled. A higher resolution might lead to better predictions, but to save my precious computing time and keep things simple, I tried only this resolution.
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lrrr}
+Dimension & Minimum & Median & Maximum \\
+\hline
+Width & 115 & 800 & 6000 \\
+Height & 69 & 667 & 6000
+\end{tabular}
+\caption{Original image dimensions in pixels for the full dataset, before excluding grayscale images.}
+\end{table}
+
+After excluding grayscale images and neglecting transparency values, a picture is represented by a matrix $I \in \mathbb{R}^{64 \times 64 \times 3}$.
+
+Each RGB channel is normalized to be $[0,1]$.
+
+I used the same training, validation, and test split. After excluding the grayscale image, the training set contains 2061 images (678 healthy and 1383 sick), the validation set contains 258 images (75 healthy and 183 sick), and the test set contains 258 images (97 healthy and 161 sick).
+
+\subsection[CNN Training]{\href{https://d2l.ai/}{CNN Training}~\cite{d2l}}
+
+To let the model define its own features, because who am I to tell it anything, kernels are defined:
+\[
+K^{(1,m)} \in \mathbb{R}^{k \times k \times 3}.
+\]
+These are smaller than the image matrix $I$. I present the different values for the different hyperparameters this way, and in Section~\ref{sec:cnn-hyperparameters} I put which ones I have investigated. A number of kernels are defined here, $n_{k1}$. These are then cross-correlated with the image matrix in the following way:
+\[
+F^{(1)}_{ijm}
+= \sum_{a=0}^{k-1}\sum_{b=0}^{k-1}\sum_{c=1}^{3}
+K^{(1,m)}_{abc}\,I_{i+a,j+b,c}+b^{(1)}_m,
+\qquad m=1,\ldots,n_{k1}.
+\]
+So these sweep through the image and will extract features on their own, with the model learning these kernels as well. They are initialized by the implementation: \href{https://docs.pytorch.org/docs/2.15/generated/torch.nn.Conv2d.html}{PyTorch initializes the convolutional weights with uniform random values}.
+
+Since these operations are linear, if $F$ were used as the feature space with a linear classifier, it would again only capture a linear hyperplane dividing the input space.
+
+In order for it to measure more, an activation function is used. I used \href{https://docs.pytorch.org/docs/stable/generated/torch.nn.ReLU}{ReLU}, because that seemed the easiest:
+\[
+A^{(1)}_{ijm}=g\bigl(F^{(1)}_{ijm}\bigr),
+\qquad g(x)=\max(0,x).
+\]
+To further reduce the feature space and recognize patterns better at different places, these are blocked into regions that do not overlap, and the highest value of each $2\times2$ region represents that region. I did not investigate different values for this:
+\[
+P^{(1)}_{ijm}
+=\max_{a,b\in\{0,1\}}A^{(1)}_{2i+a,2j+b,m}.
+\]
+To investigate how features relate to each other, another set of kernels is defined, again in my case with the same $k$ size and a different number of them, $n_{k2}$:
+\[
+K^{(2,m)}\in\mathbb{R}^{k\times k\times n_{k1}},
+\]
+\[
+F^{(2)}_{ijm}
+=\sum_{a=0}^{k-1}\sum_{b=0}^{k-1}\sum_{c=1}^{n_{k1}}
+K^{(2,m)}_{abc}\,P^{(1)}_{i+a,j+b,c}+b^{(2)}_m,
+\qquad m=1,\ldots,n_{k2}.
+\]
+The same ReLU function and blocking are applied:
+\[
+A^{(2)}_{ijm}=g\bigl(F^{(2)}_{ijm}\bigr),
+\qquad
+P^{(2)}_{ijm}=\max_{a,b\in\{0,1\}}A^{(2)}_{2i+a,2j+b,m}.
+\]
+The resulting pooled tensor $P^{(2)}$ gives the feature space as it is transformed into a vector.
+
+The feature space depends on the kernels:
+\[
+\mathbf f=\mathbf f\bigl(I,K^{(1)},K^{(2)}\bigr).
+\]
+Here, the convolutional biases are included among the layer parameters $K^{(1)}$ and $K^{(2)}$.
+Now this feature space can be put in the sigmoid function, as in the case of the regression model in Section~\ref{sec:regression}, but now the loss function also depends on these kernels:
+\[
+L=L\bigl(\mathbf w,b,K^{(1)},K^{(2)}\bigr).
+\]
+When we train these kernels, since they are interdependent, we need to propagate that dependence through the loss function. That is called backpropagation, and the implementation takes care of that. Then the steps can be made again:
+
+\begin{align*}
+w_j &\leftarrow w_j-\eta\frac{\partial L}{\partial w_j},
+& b &\leftarrow b-\eta\frac{\partial L}{\partial b},\\
+K^{(\ell,m)}_{abc}
+&\leftarrow K^{(\ell,m)}_{abc}
+-\eta\frac{\partial L}{\partial K^{(\ell,m)}_{abc}},
+& b^{(\ell)}_m
+&\leftarrow b^{(\ell)}_m
+-\eta\frac{\partial L}{\partial b^{(\ell)}_m},
+\qquad \ell\in\{1,2\}.
+\end{align*}
+
+\subsection{Implementation}
+\label{sec:cnn-hyperparameters}
+
+\href{https://pytorch.org/}{PyTorch} is used~\cite{torch}. The hyperparameters I tried to tune:
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lc}
+Hyperparameter & Values \\
+\hline
+Number of kernels in the first layer, $n_{k1}$ & 4, 8, 16, 32 \\
+Number of kernels in the second layer, $n_{k2}$ & 8, 16, 32, 64 \\
+Number of kernels in the third layer, if present, $n_{k3}$ & 8, 16, 32, 64 \\
+Kernel size, $k$ & 3, 5, 7 \\
+Number of convolutional blocks & 1, 2, 3
+\end{tabular}
+\caption{Hyperparameters and the values investigated.}
+\label{tab:cnn-hyperparameters}
+\end{table}
+
+The number of convolutional blocks is how many sets of kernels are defined and applied in sequence.
+
+With the previous scikit-learn implementation, the training was straightforward, but here I had to specify how many steps to take and with what $\eta$ training parameter. So first, this $\eta$ training parameter is investigated.
+
+I did not find suggestions for these, so these values are from ChatGPT.
+
+First, to keep things simple, I wanted to use full-batch gradient descent, but that took way too much time, so I used minibatch gradient descent with \href{https://docs.pytorch.org/docs/2.15/generated/torch.optim.SGD.html}{\texttt{torch.optim.SGD}} in PyTorch, without momentum or weight decay, and varied the learning rate. The training data is split into batches using \href{https://docs.pytorch.org/docs/2.15/data.html}{\texttt{DataLoader}}. I used batches of 64 images, giving 33 batches per epoch. Then the solver goes over each batch and takes one step to decrease its loss. It does this for all its batches, which is called an epoch.
+
+I trained the model with the first value from every hyperparameter list for each learning rate, $\eta\in\{10^{-6},10^{-5},10^{-4},10^{-3}\}$, for 30 epochs, starting from the same initial weights. After each epoch, I froze the current weights and calculated the loss over the entire training dataset and the entire validation dataset. I chose the learning rate that achieved the lowest validation loss across all 30 epochs. The plots show the losses after each epoch:
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{figures/cnn_eta_train_epoch_loss.pdf}
+\caption{Loss over the entire training dataset after each epoch for the different learning rates.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{figures/cnn_eta_validation_epoch_loss.pdf}
+\caption{Loss over the entire validation dataset after each epoch for the different learning rates.}
+\end{figure}
+
+$\eta=10^{-3}$ performed the best, so I use that value. Then the number of epochs could have been investigated to see if the loss had reached its minimum, but to keep it simple, I went with the value of 30.
+
+To investigate the hyperparameters, for each block count I investigated the different values in the order they are presented in Table~\ref{tab:cnn-hyperparameters}, trying one value while the others stayed fixed at their first presented values. Then, when the most optimal value was found for that hyperparameter, I froze it and moved on to the next. This way, I did not investigate the different interactions between the hyperparameters, just assumed independence. The results:
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}ccccccc@{}}
+Blocks & $n_{k1}$ & $n_{k2}$ & $n_{k3}$ & $k$ & Training accuracy & Validation accuracy \\
+\hline
+1 & 8 & -- & -- & 3 & 0.7695 & 0.7636 \\
+\textbf{2} & \textbf{4} & \textbf{32} & \textbf{--} & \textbf{3} & \textbf{0.7797} & \textbf{0.7984} \\
+3 & 4 & 8 & 8 & 3 & 0.6710 & 0.7093
+\end{tabular}
+\caption{Selected hyperparameters for each block count and their training and validation accuracy after 30 epochs.}
+\end{table}
+
+
+\subsection{5-Fold Cross-Validation}
+
+I ran 5-fold cross-validation as before, using the model with two convolutional blocks.
+
+\begin{table}[H]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lcccccc@{}}
+Fold & Images & Healthy & Sick & Accuracy & Precision & Recall \\
+\hline
+1 & 413 & 136 (32.93\%) & 277 (67.07\%) & 0.772 & 0.749 & 0.993 \\
+2 & 412 & 136 (33.01\%) & 276 (66.99\%) & 0.786 & 0.763 & 0.989 \\
+3 & 413 & 136 (32.93\%) & 277 (67.07\%) & 0.768 & 0.751 & 0.978 \\
+4 & 411 & 135 (32.85\%) & 276 (67.15\%) & 0.776 & 0.757 & 0.982 \\
+5 & 412 & 135 (32.77\%) & 277 (67.23\%) & 0.782 & 0.758 & 0.993 \\
+\hline
+Mean & & & & 0.777 & 0.755 & 0.987 \\
+Sample SD & & & & 0.007 & 0.005 & 0.007
+\end{tabular}
+\caption{Each row shows the results for the fold used for evaluation. I trained the model on the other four folds.}
+\end{table}
+
+I expected the CNN to yield better results, but the mean accuracy rounds to 77.7\% for both architectures, although the CNN has a smaller standard deviation in accuracy. The CNN has higher recall, so for the aim of pinpointing diseased plants, I would say the CNN is the better model.
+
+\clearpage
+\subsection{Potential Extensions of the CNN Architecture}
+
+\subsubsection{Data Augmentation}
+
+Data augmentation means generating additional training examples by transforming the images. These transformations can include rotations, horizontal flips, and changes in brightness or color. I expect rotations and horizontal flips to help the model learn to recognize features of the disease regardless of where they appear in the image.
+
+For each training image, I added a horizontally flipped copy and a copy rotated $90^\circ$ counterclockwise. This tripled the number of training examples from 2,061 to 6,183. I trained the best two-block CNN and ran 5-fold cross-validation as before, augmenting only the training images in each fold.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}lrrccc@{}}
+ & Training & Evaluation & Accuracy & Precision & Recall \\
+\hline
+Validation & 6,183 & 258 & 0.779 & 0.800 & 0.918 \\
+\hline
+Fold 1 & 4,944 & 413 & 0.777 & 0.767 & 0.960 \\
+Fold 2 & 4,947 & 412 & 0.774 & 0.773 & 0.938 \\
+Fold 3 & 4,944 & 413 & 0.770 & 0.761 & 0.957 \\
+Fold 4 & 4,950 & 411 & 0.766 & 0.765 & 0.942 \\
+Fold 5 & 4,947 & 412 & 0.784 & 0.785 & 0.935 \\
+\hline
+Mean & & & 0.774 & 0.770 & 0.946 \\
+Sample SD & & & 0.007 & 0.009 & 0.011
+\end{tabular}
+\caption{CNN results with data augmentation. Each fold row identifies the evaluation fold. The mean and sample standard deviation cover the five folds.}
+\end{table}
+
+With data augmentation, the model performed worse at pinpointing diseased plants. Mean recall fell from 98.7\% to 94.6\%, and mean accuracy fell from 77.7\% to 77.4\%, although mean precision increased from 75.5\% to 77.0\%. This may indicate that the training settings I chose for the original dataset were less suited to the augmented dataset.
+
+\subsubsection{Multitask Learning}
+
+Multitask learning means training the same neural network to solve multiple tasks simultaneously. In this case, the model would learn to identify the plant species and determine whether the plant is healthy or diseased. I think learning to identify the species could help the model distinguish between features that are normal for one species and signs of disease in another. For example, a healthy tomato leaf might resemble a diseased apple leaf. I did not investigate multitask learning in this project.
+
+\section{Final Results}
+
+Finally, I evaluated all three models on the test split.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}lccc@{}}
+Model & Accuracy & Precision & Recall \\
+\hline
+Logistic regression (5 bins and pairs) & \textbf{0.740} & \textbf{0.733} & 0.919 \\
+CNN without augmentation & 0.713 & 0.693 & \textbf{0.969} \\
+CNN with augmentation & 0.717 & 0.704 & 0.944
+\end{tabular}
+\caption{Test results for the three models.}
+\end{table}
+
+Although logistic regression achieved the highest accuracy, I consider the CNN without augmentation the best-performing model for this task. As I discussed in the previous sections, detecting diseased plants is my priority, so I give more weight to recall than to accuracy.
+
+\section*{AI Usage Statement}
+
+I used ChatGPT to discuss the models and suggest candidate hyperparameter values. I used OpenAI Codex through the desktop chat to work on the local project files and run Python and \LaTeX{} commands in the terminal.
+
+Codex helped me recover the PlantDoc repositories on Windows, set up the Python environment, and write, debug, and run the Jupyter notebook and supporting scripts. This included merging the dataset, checking for duplicates, creating the splits, extracting and validating image features, and preparing the images for the CNN. Codex implemented and ran the logistic regression and CNN experiments, including hyperparameter searches, data augmentation, five-fold cross-validation, and test evaluation. The numerical results came from running this code on the PlantDoc images.
+
+I supplied draft wording and my interpretation of the results through the chat. I used Codex to discuss the methods, check calculations, revise the English, typeset equations, find references, generate plots and tables, and compile and check the report.
+
+\clearpage
+\begin{thebibliography}{9}
+\bibitem{plantdoc}
+D.~Singh, N.~Jain, P.~Jain, P.~Kayal, S.~Kumawat, and N.~Batra.
+\href{https://doi.org/10.1145/3371158.3371196}{\emph{PlantDoc: A Dataset for Visual Plant Disease Detection}}.
+CoDS-COMAD, 2020.
+\href{https://github.com/pratikkayal/PlantDoc-Dataset}{PlantDoc classification dataset on GitHub}.
+
+\bibitem{images}
+Pillow and NumPy documentation.
+\href{https://pillow.readthedocs.io/en/stable/reference/Image.html}{\texttt{PIL.Image}} and
+\href{https://numpy.org/doc/stable/reference/generated/numpy.asarray.html}{\texttt{numpy.asarray}}.
+
+\bibitem{sklearn}
+Scikit-learn documentation.
+\href{https://scikit-learn.org/stable/modules/generated/sklearn.preprocessing.StandardScaler.html}{\texttt{StandardScaler}},
+\href{https://scikit-learn.org/stable/modules/generated/sklearn.linear_model.LogisticRegression.html}{\texttt{LogisticRegression}}, and
+\href{https://scikit-learn.org/stable/modules/generated/sklearn.model_selection.StratifiedGroupKFold.html}{\texttt{StratifiedGroupKFold}}.
+
+\bibitem{d2l}
+A.~Zhang, Z.~C. Lipton, M.~Li, and A.~J. Smola.
+\href{https://d2l.ai/}{\emph{Dive into Deep Learning}}. Cambridge University Press, 2023.
+
+\bibitem{torch}
+PyTorch documentation.
+\href{https://docs.pytorch.org/docs/stable/generated/torch.nn.Conv2d.html}{\texttt{Conv2d}},
+\href{https://docs.pytorch.org/docs/stable/generated/torch.nn.ReLU.html}{\texttt{ReLU}},
+\href{https://docs.pytorch.org/docs/stable/generated/torch.nn.MaxPool2d.html}{\texttt{MaxPool2d}},
+\href{https://docs.pytorch.org/docs/stable/data.html}{\texttt{DataLoader}}, and
+\href{https://docs.pytorch.org/docs/stable/generated/torch.optim.SGD.html}{\texttt{SGD}}.
+\end{thebibliography}
+
+\section*{Course Repository}
+\href{https://github.com/malkouka07/Data_mining_machine_learning_course/tree/main/PlantDoc}{PlantDoc project files on GitHub}
+
+\end{document}
