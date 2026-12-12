@@ -9,7 +9,13 @@
 \usepackage{amsmath}
 \usepackage[hidelinks]{hyperref}
 
+\title{Project 2\\PlantDoc: Plant Disease Classification}
+\author{Cserpák Mihály Márkó\\Neptun ID: AD0FHH}
+\date{}
+
 \begin{document}
+
+\maketitle
 
 \section{Dataset}
 
@@ -32,7 +38,6 @@ Total & 2,578 & 100.00\% & 850 & 1,728
 \caption{Distribution of healthy and diseased plants across the three splits.}
 \end{table}
 
-I trained models with different features on the training data, then evaluated and compared them on the validation data. I used the test data for the final comparison of the three models. I had also evaluated an earlier logistic regression model with 10 bins on this test split.
 
 
 
@@ -82,12 +87,33 @@ L(\mathbf w,b)=-\sum_{i=1}^{N}y_i\log(P(y=1|\mathbf x_i))+(1-y_i)log(1-P(y=1|\ma
 
 \subsection{Training}
 
-Training to get the weights can most simply be done by setting them to zero initially, then taking a step in the direction where the loss function decreases: (put here derivative by omega j and b). Then the weights are assigned a new value by weight j arrow weight j minus eta times that partial derivative. Eta controls the rate. In practice, the scikit library's default solver uses a method called L-BFGS, which stands for approximate second-order optimization. What it does is also estimate the curvature of the loss function from previous iterations. This allows it to choose more efficient directions and step sizes. I do not explain it in detail here. \href{https://scikit-learn.org/1.9/modules/generated/sklearn.linear_model.LogisticRegression.html}{Scikit-learn documentation}~\cite{sklearn}.
+Training to get the weights can most simply be done by setting them to zero initially, then taking a step in the direction in which the loss function decreases. For each weight $w_j$ and the bias $b$, the corresponding components of the negative gradient are
+\[
+-\frac{\partial L}{\partial w_j}
+\quad\text{and}\quad
+-\frac{\partial L}{\partial b}.
+\]
+The weights and bias are then assigned new values:
+\[
+w_j \leftarrow w_j - \eta \frac{\partial L}{\partial w_j},
+\qquad
+b \leftarrow b - \eta \frac{\partial L}{\partial b}.
+\]
+The learning rate $\eta$ controls the step size. In practice, the scikit library's default solver uses a method called L-BFGS, which stands for approximate second-order optimization. What it does is also estimate the curvature of the loss function from previous iterations. This allows it to choose more efficient directions and step sizes. I do not explain it in detail here. \href{https://scikit-learn.org/1.9/modules/generated/sklearn.linear_model.LogisticRegression.html}{Scikit-learn documentation}~\cite{sklearn}.
 
 \subsection{Results}
 
+\begin{samepage}
 I did the evaluation with a confusion matrix:
-put the abstract confusion matrix here.
+\[
+\begin{array}{l|cc}
+ & \text{Predicted diseased} & \text{Predicted healthy} \\
+\hline
+\text{Actually diseased} & \text{True positive} & \text{False negative} \\
+\text{Actually healthy} & \text{False positive} & \text{True negative}
+\end{array}
+\]
+\end{samepage}
 Different metrics can be obtained from it:
 \begin{itemize}
 \item Accuracy \(\frac{TP+TN}{N}\): Fraction of correctly classified images.
@@ -175,7 +201,7 @@ Dimension & Minimum & Median & Maximum \\
 Width & 115 & 800 & 6000 \\
 Height & 69 & 667 & 6000
 \end{tabular}
-\caption{Original image dimensions in pixels for the full dataset, before excluding grayscale images.}
+\caption{Original image dimensions in pixels for the full dataset.}
 \end{table}
 
 After excluding grayscale images and neglecting transparency values, a picture is represented by a matrix $I \in \mathbb{R}^{64 \times 64 \times 3}$.
@@ -201,7 +227,7 @@ So these sweep through the image and will extract features on their own, with th
 
 Since these operations are linear, if $F$ were used as the feature space with a linear classifier, it would again only capture a linear hyperplane dividing the input space.
 
-In order for it to measure more, an activation function is used. I used \href{https://docs.pytorch.org/docs/stable/generated/torch.nn.ReLU}{ReLU}, because that seemed the easiest:
+To measure nonlinear relationships, the model uses an activation function. I used \href{https://docs.pytorch.org/docs/stable/generated/torch.nn.ReLU}{ReLU} because it seemed to be the most common:
 \[
 A^{(1)}_{ijm}=g\bigl(F^{(1)}_{ijm}\bigr),
 \qquad g(x)=\max(0,x).
@@ -255,7 +281,7 @@ K^{(\ell,m)}_{abc}
 \subsection{Implementation}
 \label{sec:cnn-hyperparameters}
 
-\href{https://pytorch.org/}{PyTorch} is used~\cite{torch}. The hyperparameters I tried to tune:
+For the implementation, I used \href{https://pytorch.org/}{PyTorch}~\cite{torch}. The hyperparameters I tried to tune:
 
 \begin{table}[H]
 \centering
